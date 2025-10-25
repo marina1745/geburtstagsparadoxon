@@ -1,0 +1,8 @@
+Herleitung Wurzel
+Heron-Verfahren:
+	p(x) = 1/2*(x+a/x) mit x_0 = a+1/2 und a=Wert unter Wurzel
+	
+	
+Herleitung ln(x)
+Taylor-Verfahren:
+	ln(x) = sum(v=1->inf) (-1)^(v+1) (x-1)^v/v

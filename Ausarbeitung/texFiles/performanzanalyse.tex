@@ -1,0 +1,56 @@
+\section{Performanzanalyse}
+\subsection{Verwendete Testumgebung und Vergleichsimplementierung}
+\label{vergleichsimplementierung}
+Das Ziel unserer Aufgabe ist es, eine möglichst effiziente Implementation der gegebenen Formel für das Geburtstagsparadoxon zu finden, die gleichzeitig möglichst genaue Ergebnisse liefert. Zum Vergleich der Performanz haben wir eine Funktion in C erstellt, welches diese Formel unter Verwendung der glibc berechnet: 
+\begin{center}
+		\verb|float k = (1 + sqrtf(1 - 8.0f * n * logf(1 - p))) * 0.5f;|
+\end{center} 
+Unser Programm wurde in Ubuntu 20.04.1 LTS Version  9.3.0 des GNU Compilers kompiliert, wobei wir die Toolchain \verb|-O3 -Wall -Wextra| verwendet haben.
+Die Tests wurden auf einem Lenovo Legion Y540-15IRH mit einem Intel(R) Core(TM) i7-9750H Prozessor durchgeführt. 
+\subsection{Performanzvergleiche der vollständigen Implementierungen}
+
+In Abbildung \ref{vergleichsbild} werden fünf Implementierungen miteinander verglichen:
+\begin{enumerate}
+\item Unsere finale Implementierung in Assembler, welche Lookup-Tabellen verwendet (ASM)
+\item Die in \ref{vergleichsimplementierung} beschriebene C Methode (C)
+\item Unsere finale Implementierung in Assembler, wobei unsere Quadratwurzelberechnung durch den Assemblerbefehl sqrtss ausgetauscht wurde (ASM\_ SQRTSS)
+\item Unser finaler Ansatz in Assembler mit Lookup-Tabellen, jedoch wurde die Funktion in C implementiert (C with lookups)
+\item  Unser finaler Ansatz in Assembler mit Lookup-Tabellen, jedoch wurde die Funktion in C implementiert und für die Quadratwurzel die glibc Funktion sqrtf() verwendet (C with lookups for log only)
+\end{enumerate}
+Abgesehen von der ASM\_ SQRTSS Variante ist unsere Lösung somit am schnellsten. Dass die Variante mit dem Assemblerbefehl sqrtss schneller ist, ist auch zu erwarten. Der Befehl hat beispielsweise in der AMD K7 Architektur eine minimale Latenz von 19 Taktzyklen \cite{latency}, wir benötigen in unserer Wurzelimplementierung jedoch mehrere Operationen wie Zugriffe auf unsere Lookup-Tabellen. Auch müssen wir einmal eine Ganzzahl in eine Gleitkommazahl konvertieren, was eine Latenz von 13 Taktzyklen in der gleichen Architektur benötigt. \newline
+Die Funktion 4 ist trotz Verwendung von Lookup-Tabellen die langsamste, was daran liegt, dass sich unsere Anwendung in C nicht so elegant lösen lässt wie in Assembly. So ist  beispielsweise das Konvertieren von einer Gleitkommazahl in eine Ganzzahl komplizierter, da es keine Funktion in C gibt, die dem Assemblerbefehl \verb|cvtss2si| genau entspricht.
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.62\textwidth]{images/hauptImpl_10mio.png}
+  \caption{Vergleich der fünf beschriebenen Implementierungen für $ p = 0.5$, $ n = 365$}
+\label{vergleichsbild}
+\end{figure}
+Die y-Achse in Abbildung \ref{vergleichsbild} beschreibt die Dauer in Sekunden, die die jeweilige Implementierung für 10 000 000 Aufrufe benötigt. Die Dauer ist dabei für alle fünf Implementationen unabhängig von den gewählten Werten für $n$ und $p$. 
+
+
+
+\subsection{Profiling unserer Implementation}
+
+Mit Hilfe von perf haben wir unseren finalen Lösungsansatz analysiert. Dafür haben wir perf das Verhalten unseres Programms bei 100 000 000 Iterationen aufzeichnen lassen. Aus diesem kann man erkennen, dass die Berechnung der Quadratwurzel am längsten dauert. 
+
+Bei allen drei Funktionen benötigen die Instruktionen zum Konvertieren einer Ganzzahl in eine Gleitkommazahl und der Zugriff auf die Lookup-Tabellen sowie andere konstante Werte am längsten. Da wir jedoch immer nur auf einen Wert in der Lookup-Tabelle zugreifen müssen, welcher von der Eingabe des Benutzers abhängt, lässt sich dieser sehr schlecht cachen. Auch die Konvertierungen sind unvermeidlich, da wir diverse Bitmanipulationen in den General-Purpose-Registern auf ganzzahligen Werten durchführen müssen, die jedoch am Ende als Gleitkommazahl zurückgegeben werden.
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.57\textwidth]{images/perf_asm_only.png}
+  \caption{Verteilung der Rechenzeit von den Funktionen, die in birthday\_ num\_ asm verwendet werden}
+\end{figure}
+
+\subsection{Vergleiche mit den anderen Lösungsansätzen}
+Da wir weitere Lösungsansätze implementiert haben, werden wir diese hier miteinander vergleichen, um verdeutlichen zu können, warum wir uns für den finalen Lösungsansatz entschieden haben. Hierbei werden lediglich die verschiedenen Ansätze für die Berechnung des natürlichen Logarithmus und der Quadratwurzel verglichen, nicht die gesamte Funktion. Für den Vergleich wurden jeweils zehn Millionen Iterationen pro Funktion durchgeführt. Für iterative Verfahren wurden pro Benchmarkfunktion fünf Iterationen zum Berechnen der Werte durchgeführt. Dabei wurde die Wurzel für $x = 1\, 000\, 000$ und der natürliche Logarithmus für $p = 0.5$ berechnet.\newline
+Auch unsere Implementierung für Digit-by-Digit wurde in den Vergleich aufgenommen. Sie ist die einzige, für die die Größe der Zahl relevant ist, da die Anzahl der Berechnungsschritte von der Anzahl an Stellen der Zahl in Binärdarstellung abhängt. 
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.6\textwidth]{images/other_functions_compare.png}
+  \caption{Rechenzeit in Sekunden der jeweiligen Funktionen zur Berechnung der Quadratwurzel oder dem Logarithmus}
+\end{figure}
+
+Unser erster Ansatz zur Berechnung des natürlichen Logarithmus war die Taylorreihe \verb|log_asm_taylor|. Um die Performanz dieser Implementierung zu steigern, wurde eine SIMD-Variante \verb|log_asm_simd| entwickelt. Mittels SIMD-Befehlen können jeweils vier Iterationen der Taylorreihe parallel berechnet werden, um die Ausführungszeit zu verringern. Trotz des Overheads von SIMD war diese Methode schon bei wenigen Iterationen schneller als unsere ursprüngliche Implementierung. Die spezielle SIMD-Version \verb|log_asm_simd_5iter| berechnet genau fünf Iterationen der Taylorreihe. Dadurch konnten einige Optimierungen vorgenommen werden. Zum Beispiel wurden bedingte Sprungbefehle entfernt, die das sogenannte Pipelining erschweren. Hierbei werden die auszuführenden Befehle in Teilaufgaben zerlegt und ähnlich zu einem Fließband parallel abgearbeitet. Ein bedingter Sprungbefehl erzeugt eine Verzweigung in der weiteren Programmausführung und stört dadurch den Programmfluss. Generell konnten sämtliche Befehle entfernt werden, die mit nur einer Iteration überflüssig sind. Durch diese Optimierungen ist \verb|log_asm_simd_5iter| im Vergleich zu den anderen Implementierungen der Taylorreihe die Performanteste. Dennoch war im Vergleich zur Lookup-Tabelle die Performanz leicht und die Genauigkeit deutlich niedriger, weshalb wir stattdessen diese verwendet haben.
+
+Das Heron-Verfahren zur Berechnung der Quadratwurzel ist schon bei wenigen Iterationen langsamer als eine Lookup-Tabelle. Das liegt daran, dass wir für die Lookup-Tabellen keine Iterationen benötigen und das Heron-Verfahren auch eine Division benötigt. Zudem ist die Genauigkeit geringer, weshalb wir es in unserer finalen Implementierung nicht verwenden. Auch andere iterative Verfahren wie das Newtonverfahren wurden aufgrund von mangelnder Genauigkeit und geringer Performanz ausgeschlossen, obwohl diese auch ohne Division auskommen. \newline
+Unsere Berechnung nach Digit-by-Digit ist schon bei Zahlen der für die Tests gewählten Größenordnung nicht performant. Dies liegt daran, dass sie pro zwei Binärstellen einer Zahl eine weitere Iteration benötigt. Bei größeren Zahlen wird dieser Effekt daher nur weiter verstärkt. Jedoch hat sie einen großen Vorteil: Sie ist die genaueste aller Implementationen.

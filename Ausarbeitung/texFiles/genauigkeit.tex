@@ -1,0 +1,27 @@
+\section{Genauigkeit}
+\subsection{Genauigkeit unserer finalen Implementation}
+Die mathematischen Funktionen, welche von der glibc ausgeführt werden, geben immer ein sehr genaues Ergebnis zurück. Unsere Annäherungen mit den Reihendarstellungen werden mit steigender Menge von Iterationen genauer, dies wirkt sich jedoch negativ auf die Performanz aus. Um genaue Ergebnisse zu erhalten, muss vor allem die Logarithmus-Annäherung sehr oft ausgeführt werden, wie schon in Kapitel \ref{logKapitel} erläutert. In Abbildung \ref{bild} wird dieser Effekt dargestellt.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.58\textwidth]{images/logf_vs_logTaylor.png}
+
+	\caption{Vergleich der logf-Funktion und unserer Implementierung der Taylorreihe mit 5, 9 und 15 Iterationen}
+		
+\end{figure}
+\label{bild}
+
+Die Genauigkeit unserer eigenen Funktion zur Berechnung des natürlichen Logarithmus ist abhängig davon, wie viele Werte die Lookup-Tabellen enthalten. Mit unserer finalen Implementation verzeichnen wir für $n$ = 365 maximal einen relativen Fehler von ca. 22.14\%, wobei der absolute Fehler dabei ca. 0.28 beträgt. Abbildung \ref{BN_zoomed} zeigt den Verlauf der C-Implementation und zwei  Implementationen in Assembler: \verb|birthday_num_asm| nutzt unserer Lookup-Tabellen, \verb|birthday_num_asm_sqrtss| nutzt unsere Lookup-Tabellen nur für die Bestimmung des natürlichen Logarithmus. Zur Berechnung der Quadratwurzel nutzt sie den Assemblerbefehl \verb*|sqrtss|. Die Grafik verdeutlicht die Einschränkung, die durch die Verwendung einer Lookup-Tabelle entsteht: Die Werte steigen nicht linear, sondern stufenweise.
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.58\textwidth]{images/birthdayNum_C_vs_Asm_zoomed_mid.png}
+	\caption{Vergleich der Ergebnisse der C-Implementation und beider ASM-Implementationen für $0.3 \le p \le 0.31$, $n=365$}
+	\label{BN_zoomed}
+	
+\end{figure}
+
+\subsection{Alternative Berechnung mit Digit-by-Digit}
+Eine andere Art, die Wurzel zu berechnen, basiert auf der \glqq Digit-by-Digit\grqq{} Berechnung, die unter abgewandelter Form auch von der fdlibm verwendet wird\cite{fdlibmsqrt}. Dabei wird Ziffer für Ziffer die Wurzel berechnet. Jede Stelle, die einmal berechnet wurde, ist korrekt, wodurch man eine Genauigkeit von 100\% erreichen kann. Dafür ist sie relativ aufwendig und langsam. \newline 
+Die Digit-by-Digit Berechnung eignet sich nicht als Lösungsansatz für unsere Abgabe, da diese weder Lookup-Tabellen benötigt noch als Reihe oder Folge dargestellt werden kann. 
+Eine Implementierungsvariante für die Digit-by-Digit Berechnung haben wir  jedoch trotzdem selber implementiert, um sie mit den anderen Ansätzen vergleichen zu können. Unsere Variante berechnet die Wurzel auf $d$ binäre Nachkommastellen genau, wobei $d$ als Parameter übergeben wird.

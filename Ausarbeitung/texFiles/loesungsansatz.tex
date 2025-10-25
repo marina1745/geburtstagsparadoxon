@@ -1,0 +1,116 @@
+\section{Lösungsansatz}
+\subsection{Herleitung der Formel (Zusatzaufgabe)}
+Um die Formel für das Geburtstagsparadoxon zu beweisen, muss zuerst berechnet werden, wie hoch die Wahrscheinlichkeit ist, dass es bei einer gegebenen Grundmenge $M$ mit $n$ Elementen keine zwei (oder mehr) Personen aus insgesamt $k$ Personen gibt, die sich ein Element der Grundmenge $M$ teilen. Dies entspricht $1 - p$, wobei $p$ die Wahrscheinlichkeit ist, dass mindestens zwei Leute gefunden werden.
+Die mathematische Formel dafür lautet:
+\[
+ (1-p) = \frac{n}{n} \cdot \frac{n-1}{n} \cdot ... \cdot \frac{n-k+1}{n} = \frac{1}{n^k} \prod_{i=0}^{k-1}(n-i)
+\]
+Diese Folge an Brüchen kann auch wie folgt geschrieben werden:
+\[
+  \frac{n}{n}  \cdot \frac{n-1}{n}  \cdot ... \cdot \frac{n-k+1}{n} =  (1-\frac{0}{n})  \cdot (1-\frac{1}{n}) \cdot ... \cdot (1-\frac{k-1}{n})
+\]
+Nun wird die Tatsache verwendet, dass $1+x \leq e^x$ gilt (ohne Beweis) und wendet anschließend die Gaußsche Summenformel an:
+\[
+  (1-\frac{0}{n})  \cdot (1-\frac{1}{n})  \cdot ...  \cdot (1-\frac{k-1}{n}) \leq e^{\frac{0}{n}-\frac{1}{n}-...-\frac{k-1}{n}}=e^{-\frac{k \cdot (k-1)}{2n}}
+\]
+Zum Schluss wird die Ungleichung nach k aufgelöst: 
+\begin{align*}
+(1-p) &\leq e^{-\frac{k  \cdot (k-1)}{2n}} \\
+  ln(1-p) &\leq -\frac{k  \cdot (k-1)}{2n} \\
+  -2n  \cdot ln(1-p) &\geq k^2-k \\
+  0  &\geq k^2-k+2n  \cdot ln(1-p) \\
+  k &\geq \frac{1}{2} \pm \sqrt{\frac{1}{4}-2n  \cdot ln(1-p)} \\
+   k &\geq \frac{1}{2} + \sqrt{\frac{1}{4}(1-8n  \cdot ln(1-p)} \\
+    k &\geq \frac{1+ \sqrt{1-8n  \cdot ln(1-p)}}{2}
+\end{align*}
+Da wir nur an dem größerem der beiden Werte interessiert sind, weil die Ungleichung für beide gelten muss, können wir ab der sechsten Zeile der Umformung das Minus vor der Wurzel weglassen. Somit ist die Richtigkeit der Formel aus der Angabe bewiesen.
+\subsection{Voraussetzungen für unsere finale Implementierung}
+\subsubsection{Aufbau einer Gleitkommazahl mit einfacher Genauigkeit nach IEE 754 \cite{float}}
+Unsere Lösung nutzt die spezielle Darstellung von Gleitkommazahlen nach IEEE 754: Gleitkommazahlen bestehen aus einem Vorzeichen $v$, einem Exponenten $e$ und einer Mantisse $m$. Sie können wie folgt mathematisch repräsentiert werden:
+\(
+x = v \cdot 2^{e} \cdot m
+\)\newline
+Für unser Projekt spielt $v$ keine Rolle, da der übergebene Wahrscheinlichkeitsparameter $p$ positiv ist. Zudem sind die Parameter unserer Logarithmus- und Wurzelfunktionen per Definition nicht negativ, weshalb $v$ in obiger Formel vernachlässigt werden kann. Der Exponent $e$ ist eine Ganzzahl und wird normalisiert, sodass die Mantisse $m$ im Intervall $m \in[1, 2[$ liegt. Für den Exponenten stehen 8 Bit von insgesamt 32 Bit zur Verfügung und damit $2^8 = 256$ Werte. Zwei davon werden für die Darstellung besonderer Zahlen verwendet, worauf hier nicht weiter eingegangen wird. Wichtig für unsere Implementierung  sind vor allem die strengen Wertebereiche von $m$ und $e$.
+\subsubsection{Lookup-Tabelle}
+\label{lookup}
+Für unsere finale Implementierung verwenden wir sogenannte Lookup-Tabellen. Darin werden im Voraus berechnete Ergebnisse gespeichert. Unser Algorithmus schlägt die Ergebnisse der Wurzel- und der Logarithmusfunktion nach, anstatt sie zu berechnen. Wichtige Kenngrößen sind die Schrittweite, die beschreibt, in welchen Abständen die berechneten Ergebnisse vorliegen, und die Anzahl der Werte in der Tabelle. Der Vorteil dieses Verfahrens ist ein signifikanter Performanzgewinn. Der große Nachteil von Lookup-Tabellen ist jedoch, dass die Tabelle umso mehr Speicherplatz benötigt, desto genauer sie wird. Eine gute Voraussetzung ist daher ein möglichst kleines Intervall, in dem der Eingabewert liegt.
+\subsubsection{Wertebereich}
+Die Funktion für die Implementierung des Geburtstagsparadoxon erwartet für $p$ einen Wert des Datentyps \verb|float| im Intervall $[0,1[$. Der Wert 1 ist ausgeschlossen, weil damit der natürliche Logarithmus nicht definiert wäre. $n$ ist vom Typ \verb|unsigned long|, weshalb für den Wertebereich von $n$ gilt: $\{ n \in \mathbb{Z} | 0 \le n \le 2^{64}-1 \}$
+\subsection{Implementierung mathematischer Funktionen der GNU C Standard Library}
+\subsubsection{Implementierung der Quadratwurzel für IEEE 754 Double-Werte \cite{sqrt}}
+Für die Berechnung der Quadratwurzel verwendet die glibc eine Kombination aus Lookup-Tabellen und einer Abwandlung des Newtonverfahrens, welches die IEEE 754 Darstellung von Gleitkommazahlen ausnutzt. Die Funktion, welche in glibc implementiert ist, wird jedoch nur verwendet, wenn es keine built-in Funktion gibt. Diese verwendet Assemblerbefehle, welche die Implementierung beschleunigen.
+Für die Berechnung der Quadratwurzel wird in der glibc eine Annäherung an $\frac{1}{\sqrt{x}}$ berechnet, um Divisionen zu vermeiden.
+Für Werte 0 < x < $\infty$ (soweit als Gleitkommazahl darstellbar) werden zuerst die höchstwertigen 8 Bits der Mantisse mit Hilfe einer Lookup-Tabelle  nachgeschlagen. Anschließend wird durch Verwendung von Konstanten der Wert angepasst, sodass die ersten 8 Bits korrekt sind. Der Exponent wird mit Hilfe von geschickten Bitmanipulationen berechnet, die Bitmuster ausnutzen, die beim Berechnen der Quadratwurzel im Exponenten entstehen.
+Für die Annäherung der restlichen Bits der Mantisse wird eine Iteration des Newtonverfahrens durchgeführt, um sich $\frac{1}{\sqrt{x}}$ anzunähern. Das Ergebnis der Iteration wird mit $x$ multipliziert, um $\sqrt{x}$ zu erhalten. 
+Werte $\le$ 0, NaN und $ \pm\infty $ werden als Sonderfälle behandelt.
+\subsubsection{\text{Implementierung des natürlichen Logarithmus für IEEE 754 Double-Werte \cite{log}}}
+Die Berechnung für den natürlichen Logarithmus der glibc basiert auf der Grundlage, dass für ein beliebiges $ 0 < x < \infty $ gilt:
+\begin{align*}
+x &= 2^k \cdot z \\
+\ln (x) &= k \cdot \ln (2) +ln (c) +\ln \left(\frac{z}{c} \right)
+\end{align*}
+Dabei ist $z$ immer im Intervall $[0.6875, 1.375] $. Das Intervall von $z$ wird in weitere $N$ Intervalle aufgeteilt und $c$ ist ein Wert, der nahe der Mitte des Intervalls, in das $z$ hineinfällt, ist. Mithilfe einer Lookup-Tabelle wird der Wert für den $ln(c)$ nachgeschlagen. $\ln \left(\frac{z}{c} \right)$ wird anschließend mit einer Polynomapproximation angenähert. Werte für $x$, die nahe 1 sind, werden getrennt behandelt, da die Annäherung sonst zu ungenau ist. 
+
+\subsection{Berechnung der Quadratwurzel}
+\subsubsection{Das Heron-Verfahren}
+Eine bekannte Methode, um die Quadratwurzel einer Zahl $a$ näherungsweise zu bestimmen, ist das Heron-Verfahren \cite{heronsqrt}:
+\[
+x_{0} = \frac{a + 1}{2}
+\]
+\[
+x_{i+1} = \frac{1}{2} \cdot (x_{i} + \frac{a}{x_{i}})
+\]
+
+
+Die Variable $x$ ist die Annäherung der Quadratwurzel von $a$. Die Genauigkeit von $x$ ist abhängig von der Anzahl der Ausführungen des Verfahrens, aber auch von der Größe von $a$. Das macht es schwierig, eine feste Genauigkeit anzustreben, weil für große $a$ mehr Iterationen des Verfahrens benötigt werden als für kleine. Dieser Effekt wird auch in Abbildung \ref{heron} sichtbar. Daher haben wir uns nach einer Testimplementation gegen die Methode entschieden. 
+
+
+\begin{figure}[H]
+	\centering
+	\includegraphics[width=0.58\textwidth]{images/sqrtf_vs_sqrtHeron.png}
+	\caption{Vergleich der Ergebnisse von sqrtf und dem Heron-Verfahren, x-Achse = $a$, y-Achse = $\sqrt{a}$}
+	\label{heron}
+	
+\end{figure}
+
+\subsection{Unsere Methode zur Berechnung der Quadratwurzel}
+\label{finalSqrt}
+Unsere Methode zur Berechnung der Quadratwurzel nutzt zwei Lookup-Tabellen. Wie in \ref{lookup} 
+erwähnt, bieten Lookup-Tabellen eine hohe Performanz, benötigen dafür aber zusätzlichen Speicherplatz und sind nur bedingt genau.  Der Wert unter der Quadratwurzel in der Formel zur Berechnung des Geburtstagsparadoxons [\ref{formel}]
+ist zwar positiv, aber nicht nach oben beschränkt. Auf den ersten Blick ist eine Lookup-Table hierfür ungeeignet, da diese sehr viele Werte enthalten müsste, um eine akzeptable Genauigkeit zu liefern. Deshalb nutzen wir die Darstellung von Gleitkommazahlen nach IEEE 754 aus. Mit folgenden mathematischen Umformungen kann die Berechnung der Wurzel verändert werden:
+\[
+\sqrt{x}=\sqrt{2^{e}\cdot m} \hspace{0.5cm} mit \hspace{0.2cm} x = v \cdot 2^{e} \cdot m \hspace{0.5cm} und \hspace{0.2cm} v = 1
+\]
+\[
+= \sqrt {2^{e}} \cdot \sqrt{m} \hspace{0.5cm} mit \hspace{0.2cm} \sqrt{x \cdot y} = \sqrt {x} \cdot \sqrt {y} 
+\]
+Der erste Faktor $\sqrt {2^{e}}$ kann maximal 256 verschiedene Werte annehmen, da dem Exponenten $e$ 8 Bit zur Verfügung stehen. In unserer Implementierung ist das minimale Argument der Quadratwurzel $1 = 2^0 \cdot 1$. In Folge dessen können alle möglichen Ergebnisse dieser Berechnung mit einer 129 Werte großen Lookup-Tabelle für den Exponenten realisiert werden. 
+
+Die Mantisse $m$ im zweiten Faktor $\sqrt{m}$ liegt im Intervall $m \in [1,2[$. Auch hier kann eine Lookup-Tabelle verwendet werden, weil der Wertebereich eingeschränkt ist. Anders als beim Exponenten kann die Mantisse $2^{23}$ mögliche Werte annehmen. Um weniger Speicherplatz zu verwenden, enthält unsere Lookup-Tabelle 501 Werte mit einer Schrittweite von 0.002. Dadurch erhalten wir eine ausreichende Präzision und eine akzeptable Größenordnung. 
+
+\subsection{Berechnung des natürlichen Logarithmus}
+\label{logKapitel}
+\subsubsection{Die Taylorreihe für ln(x)}
+Eine bekannte Methode, um sich dem natürlichen Logarithmus einer Zahl anzunähern, ist die Taylorreihe \cite{taylorreihe}:
+\[
+ln(x) = \sum_{n = 1}^\infty (-1)^{(n+1)} \cdot \frac{(x - 1)^n} {n} = (x-1)-\frac{(x-1)^2}{2} + \frac{(x-1)^3}{3} ... \hspace{0.3cm} \text{für } x \in ]0, 2] 
+\]
+Ähnlich zum Heron-Verfahren liefert die Taylorreihe mit steigender Anzahl an Iterationen genauere Ergebnisse. Für $x \rightarrow 0$ nähert sich die Kurve des natürlichen Logarithmus $-\infty$ an. Die Taylorreihe benötigt für solche Werte viele Iterationen, weshalb  die Taylorreihe alleine für diese Lösung ungeeignet ist.
+
+\subsubsection{Unsere Methode zur Berechnung des natürlichen Logarithmus}
+\label{finalLog}
+Sowohl eine Lookup-Tabelle als auch die Taylorreihe sind nicht geeignet zur Berechnung von $ln(x)$ mit $x \rightarrow 0$. Die Lookup-Tabelle müsste eine sehr kleine Schrittweite und damit sehr viele Werte beinhalten. Die Taylorreihe benötigt in diesem Bereich sehr viele Iterationen und ist deswegen nicht performant genug. Um diese Probleme zu lösen, nutzen wir die Darstellung von Gleitkommazahlen nach IEEE 754 aus: Ähnlich zur Berechnung der Quadratwurzel kann auch der natürliche Logarithmus mit wenigen Umformungen in eine geeignetere Form zur Berechnung gebracht werden:
+\[
+ln(x) = ln(2^{e} \cdot m) \hspace{0.5cm} mit \hspace{0.2cm} x = v \cdot 2^{e} \cdot m \hspace{0.5cm} und \hspace{0.2cm} v = 1
+\]
+\[
+= ln(2^{e}) + ln(m) \hspace{0.5cm} mit \hspace{0.2cm} ln(a \cdot b) = ln(a) + ln(b)
+\]
+\[
+= e \cdot ln(2) + ln(m) \hspace{0.5cm} mit \hspace{0.2cm} ln(a)^b = b \cdot ln(a)
+\]
+Mit dieser neuen Formel kann der $ln(x)$ deutlich effizienter berechnet werden. Der $ln(2)$ ist ein konstanter Wert kann im Voraus berechnet werden. Die Multiplikation mit dem Exponenten $e$ fällt nicht weiter ins Gewicht. Übrig bleibt $ln(m)$, wobei $1 \le m < 2$ gilt. Damit ist das Problem mit kleinen $x$ Werten gelöst, denn in diesem Bereich kann der $ln$ mit wenigen Iterationen präzise berechnet werden.
+
+Für weitere Performanzverbesserungen haben wir zwei Lookup-Tabellen erstellt. Die Erste enthält die Ergebnisse des Produkts $e\cdot ln(2)$. Mit 128 Werten wird der komplette Eingabebereich abgedeckt. Dies ist der Fall, da $x = (1 - p)$ und somit $0 < x \le 1$ gilt. Die größtmögliche Zahl ist $1 = 2^0 \cdot 1$, weshalb der Exponent maximal 0 ist. Die zweite Lookup-Tabelle enthält die Werte von $ln(m)$  und damit $ln(1) \le ln(m) < ln(2)$. Mit einer Schrittweite von 0.002 sind 501 Werte enthalten. 
+\subsection{Unsere finale Implementierung}
+Unsere finale Lösung verwendet für die Berechnung des Logarithmus den Ansatz aus Kapitel \ref{finalLog} und für die Berechnung der Quadratwurzel den Ansatz aus Kapitel \ref{finalSqrt}. Für die restlichen Berechnungen der Formel greifen wir auf Assemblerbefehle für die Grundrechenarten zurück. Diese haben wir gewählt, da sie eine sehr hohe Performanz bei einer akzeptablen Genauigkeit bieten. 

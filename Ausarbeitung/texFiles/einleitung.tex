@@ -1,0 +1,12 @@
+\section{Einleitung}
+\subsection{Das Geburtstagsparadoxon}
+Das Geburtstagsparadoxon ist ein sehr bekanntes Problem der theoretischen Informatik, welches sich damit beschäftigt, wie viele Leute sich in einem Raum befinden müssen, damit die Wahrscheinlichkeit $ \geq $ 50\% beträgt, dass zwei Personen am selben Tag Geburtstag haben.
+Die Formel, um zu berechnen, wie viele Personen $k$ benötigt werden, dass mit Wahrscheinlichkeit $p$ mindestens zwei Personen gefunden werden, die sich das gleiche Element aus einer Grundmenge $M$ mit Kardinalität $n$ teilen, lautet: 
+\[
+k \geq \frac{1+\sqrt{1-8 \cdot n \cdot ln(1-p)}}{2}
+\] \label{formel}
+
+\subsection{Aufgabenstellung}
+Die Aufgabenstellung besteht darin, ein Programm in Assembler zu schreiben, welches für vom Nutzer eingegebene Werte $n$ und $p$ das $k$ mithilfe der zuvor genannten Formel ausrechnet. 
+Unsere Implementierung soll anschließend auf Genauigkeit und Performanz untersucht werden. Dafür vergleichen wir unsere Implementierungen mit diversen weiteren Implementierungen, die im Laufe des Dokuments ausführlich beschrieben werden. 
+Die Schwierigkeit der Aufgabe besteht darin, eine möglichst effiziente Implementierung für den Logarithmus und die Quadratwurzelberechnung zu finden. Deshalb werden im Lösungsansatz hauptsächlich die Implementierung dieser beschrieben.
